@@ -45,24 +45,12 @@ pipeline {
             }
         }
 
-        stage('Deploiement MySQL') {
+        stage('Deploy with Docker Compose') {
             steps {
-                bat 'docker network inspect devops-net >nul 2>&1 || docker network create devops-net'
-                bat 'docker rm -f mysql || exit /b 0'
-                bat 'docker run -d --name mysql --network devops-net -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=test_db mysql:8.0'
-                // attendre que MySQL soit pret
-                retry(20) {
-                    sleep 5
-                    bat 'docker exec mysql mysqladmin ping -h 127.0.0.1 -uroot -proot --silent'
-                }
-            }
-        }
-
-        stage('Deploiement backend-app') {
-            steps {
-                bat 'docker rm -f backend-app || exit /b 0'
-                bat 'docker pull %IMAGE_REMOTE%'
-                bat 'docker run -d --name backend-app --network devops-net -p 8089:8080 -e SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/test_db?allowPublicKeyRetrieval=true -e SPRING_DATASOURCE_USERNAME=root -e SPRING_DATASOURCE_PASSWORD=root %IMAGE_REMOTE%'
+                // supprimer les anciens conteneurs (lances avant avec docker run)
+                bat 'docker rm -f mysql backend-app || exit /b 0'
+                // lancer MySQL + backend avec Docker Compose
+                bat 'docker compose up -d'
             }
         }
 
@@ -74,6 +62,7 @@ pipeline {
                     bat 'docker logs backend-app 2>&1 | findstr /C:"Started BackendApplication"'
                 }
                 bat 'docker logs backend-app'
+                bat 'docker logs --tail 20 mysql'
             }
         }
     }
